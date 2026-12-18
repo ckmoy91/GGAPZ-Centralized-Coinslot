@@ -1,2 +1,1 @@
-# GGAPZCentralized
 GGAPZ Centralized Coinslot
