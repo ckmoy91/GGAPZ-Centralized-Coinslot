@@ -1,0 +1,8 @@
+{
+  "Driver": "MariaDB ODBC 3.1 Driver",
+  "Server": "localhost",
+  "Port": 3306,
+  "Database": "pisonet",
+  "User": "root",
+  "Password": ""
+}

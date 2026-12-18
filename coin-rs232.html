@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pisonet coin + AS608 fingerprint wiring — one diagram</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; }
+  body { font-family: var(--font-sans), "Segoe UI", system-ui, sans-serif; color: var(--foreground); }
+  .wrap { width: 100%; max-width: 1040px; margin: 0 auto; }
+  .eyebrow { margin: 0 0 6px; font-size: 12px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; color: var(--muted-foreground); }
+  .lede { margin: 0 0 12px; max-width: 720px; font-size: 15px; line-height: 1.5; color: var(--muted-foreground); }
+  .lede strong { color: var(--foreground); font-weight: 600; }
+  .diagram-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .diagram-scroll svg { display: block; width: 100%; min-width: 720px; height: auto; }
+  .box { fill: var(--secondary); stroke: var(--border); stroke-width: 1.2; }
+  .box-soft { fill: var(--card); stroke: var(--border); stroke-width: 1.2; }
+  .box-fp { fill: var(--secondary); stroke: var(--border); stroke-width: 1.2; }
+  .cap { font-size: 18px; font-weight: 700; letter-spacing: .07em; fill: var(--foreground); }
+  .cap-sm { font-size: 16.5px; font-weight: 700; letter-spacing: .06em; fill: var(--foreground); }
+  .sub { font-size: 15.5px; fill: var(--muted-foreground); }
+  .label { font-size: 19px; font-weight: 560; fill: var(--foreground); }
+  .tiny { font-size: 15.5px; fill: var(--muted-foreground); }
+  .pin { font-size: 16.5px; font-weight: 700; fill: var(--foreground); }
+  .mono { font-family: var(--font-mono), Consolas, monospace; }
+  .wire { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .red { stroke: var(--destructive); }
+  .blue { stroke: var(--info); }
+  .amber { stroke: var(--warning); }
+  .green { stroke: var(--success); }
+  .orange { stroke: var(--warning); }
+  .gray { stroke: var(--muted-foreground); }
+  .dot { fill: var(--card); stroke: var(--border); stroke-width: 1.5; }
+  .dot-red { fill: var(--destructive); }
+  .dot-blue { fill: var(--info); }
+  .dot-green { fill: var(--success); }
+  .dot-orange { fill: var(--warning); }
+  .dot-amber { fill: var(--warning); }
+  .dot-gray { fill: var(--muted-foreground); }
+  .divider { stroke: var(--border); stroke-width: 1; }
+  .facts { display: grid; grid-template-columns: minmax(0, 1.24fr) minmax(0, .76fr); gap: 14px; margin-top: 14px; }
+  .card { padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+  .card h2 { margin: 0 0 9px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-foreground); }
+  .card h2.subhead { margin-top: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.42; }
+  th, td { text-align: left; padding: 4.5px 0; vertical-align: top; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); font-weight: 600; }
+  td:first-child { width: 62px; font-family: var(--font-mono), Consolas, monospace; color: var(--foreground); }
+  td:nth-child(2) { width: 74px; color: var(--muted-foreground); }
+  .notes { display: grid; gap: 9px; }
+  .note { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.42; color: var(--muted-foreground); }
+  .note b { color: var(--foreground); font-weight: 600; }
+  .badge { flex: 0 0 auto; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--accent); }
+  .note.warn .badge { background: var(--warning); }
+  .note.ok .badge { background: var(--success); }
+  .footer { margin: 12px 0 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+  .footer code { font-family: var(--font-mono), Consolas, monospace; font-size: 11.5px; color: var(--foreground); }
+  @media (max-width: 700px) { .facts { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Pisonet kiosk · coin acceptor + AS608 fingerprint</p>
+  <p class="lede">One wiring diagram for both peripherals: coin on the RS232 CTS input, AS608 fingerprint on a separate 3.3 V USB–TTL UART adapter.</p>
+
+  <div class="diagram-scroll">
+  <svg viewBox="0 0 1040 840" role="img" aria-labelledby="diagram-title diagram-desc">
+    <title id="diagram-title">Pisonet coin acceptor and fingerprint reader wiring</title>
+    <desc id="diagram-desc">Top: 12 V coin acceptor, 1 kΩ series resistor to DB9 pin 8 CTS, 10 kΩ pull-up from pin 7 RTS, USB RS232 adapter to server. Bottom: AS608 fingerprint module on 3.3 V TTL UART through a USB TTL adapter to the same server. TX and RX are crossed.</desc>
+    <rect x="20" y="20" width="1000" height="800" rx="20" fill="var(--card)" stroke="var(--border)" stroke-width="1.2"/>
+
+    <!-- ================= COIN LANE ================= -->
+    <text class="cap" x="40" y="52">1 · COIN ACCEPTOR → RS232 CTS</text>
+
+    <rect class="box" x="40" y="130" width="140" height="140" rx="14"/>
+    <text class="cap-sm" x="60" y="160">12 V DC PSU</text>
+    <text class="sub" x="60" y="182">separate supply</text>
+    <text class="label" x="154" y="155" text-anchor="end">+</text>
+    <circle class="dot dot-red" cx="180" cy="150" r="5"/>
+    <text class="label" x="154" y="215" text-anchor="end">−</text>
+    <circle class="dot dot-gray" cx="180" cy="210" r="5"/>
+    <line class="wire red" x1="185" y1="150" x2="200" y2="150"/>
+    <line class="wire gray" x1="185" y1="210" x2="200" y2="210"/>
+
+    <rect class="box" x="200" y="80" width="250" height="300" rx="16"/>
+    <text class="cap" x="225" y="112">COIN ACCEPTOR</text>
+    <text class="sub" x="225" y="134">CH-926 / CPU type</text>
+    <line class="divider" x1="225" y1="150" x2="425" y2="150"/>
+
+    <circle class="dot dot-red" cx="200" cy="150" r="5"/>
+    <text class="label" x="220" y="155">12V DC</text>
+    <circle class="dot dot-gray" cx="200" cy="210" r="5"/>
+    <text class="label" x="220" y="215">GND</text>
+    <text class="tiny" x="225" y="270">COIN is an open-collector</text>
+    <text class="tiny" x="225" y="288">or relay contact to GND.</text>
+    <text class="label" x="430" y="325" text-anchor="end">COIN</text>
+    <circle class="dot dot-blue" cx="450" cy="320" r="5"/>
+
+    <line class="wire blue" x1="450" y1="320" x2="480" y2="320"/>
+    <rect x="480" y="310" width="60" height="20" rx="4" fill="var(--card)" stroke="var(--info)" stroke-width="1.8"/>
+    <text class="tiny" x="510" y="303" text-anchor="middle">1 kΩ series</text>
+    <line class="wire blue" x1="540" y1="320" x2="620" y2="320"/>
+    <circle class="dot dot-amber" cx="580" cy="320" r="5"/>
+
+    <line class="wire amber" x1="620" y1="240" x2="580" y2="240"/>
+    <line class="wire amber" x1="580" y1="240" x2="580" y2="255"/>
+    <rect x="568" y="255" width="24" height="40" rx="4" fill="var(--card)" stroke="var(--warning)" stroke-width="1.8"/>
+    <line class="wire amber" x1="580" y1="295" x2="580" y2="320"/>
+    <text class="tiny" x="560" y="278" text-anchor="end">10 kΩ pull-up</text>
+
+    <circle class="dot" cx="180" cy="210" r="3"/>
+    <line class="wire gray" x1="180" y1="210" x2="180" y2="430"/>
+    <line class="wire gray" x1="180" y1="430" x2="600" y2="430"/>
+    <line class="wire gray" x1="600" y1="430" x2="600" y2="370"/>
+    <line class="wire gray" x1="600" y1="370" x2="620" y2="370"/>
+    <text class="tiny" x="245" y="422">common GND</text>
+
+    <rect class="box" x="620" y="70" width="230" height="360" rx="16"/>
+    <text class="cap-sm" x="644" y="104">USB ↔ RS232 ADAPTER</text>
+    <text class="sub" x="644" y="126">FTDI · DB9 female</text>
+    <line class="divider" x1="644" y1="142" x2="826" y2="142"/>
+
+    <circle class="dot" cx="636" cy="240" r="16"/>
+    <text class="pin" x="636" y="245" text-anchor="middle">7</text>
+    <text class="label" x="662" y="245">RTS</text>
+    <text class="tiny" x="716" y="245">pull-up rail</text>
+
+    <circle class="dot" cx="636" cy="320" r="16"/>
+    <text class="pin" x="636" y="325" text-anchor="middle">8</text>
+    <text class="label" x="662" y="325">CTS</text>
+    <text class="tiny" x="716" y="325">pulse input</text>
+
+    <circle class="dot" cx="636" cy="370" r="16"/>
+    <text class="pin" x="636" y="375" text-anchor="middle">5</text>
+    <text class="label" x="662" y="375">GND</text>
+    <text class="tiny" x="716" y="375">common</text>
+    <text class="tiny" x="644" y="410">9600 8N1 · no flow control</text>
+
+    <!-- ================= FINGERPRINT LANE ================= -->
+    <line class="divider" x1="40" y1="462" x2="1000" y2="462"/>
+    <text class="cap" x="40" y="498">2 · FINGERPRINT READER → USB–TTL UART</text>
+
+    <rect class="box-fp" x="180" y="520" width="260" height="230" rx="16"/>
+    <text class="cap-sm" x="205" y="552">AS608 FINGERPRINT</text>
+    <text class="sub" x="205" y="574">3.3 V · TTL UART</text>
+    <line class="divider" x1="205" y1="590" x2="415" y2="590"/>
+    <text class="tiny" x="205" y="606">Pin order varies — follow silkscreen.</text>
+    <g fill="none" stroke="var(--muted-foreground)" stroke-width="2" opacity=".55" stroke-linecap="round">
+      <path d="M225 705c0-27 16-47 38-47s38 20 38 47"/>
+      <path d="M235 710c0-22 13-38 28-38s28 16 28 38"/>
+      <path d="M245 715c0-16 9-29 18-29s18 13 18 29"/>
+      <path d="M255 720c0-11 5-20 8-20s8 9 8 20"/>
+    </g>
+
+    <circle class="dot dot-red" cx="440" cy="630" r="5"/>
+    <text class="label" x="420" y="635" text-anchor="end">VCC 3.3 V</text>
+    <circle class="dot dot-gray" cx="440" cy="665" r="5"/>
+    <text class="label" x="420" y="670" text-anchor="end">GND</text>
+    <circle class="dot dot-green" cx="440" cy="700" r="5"/>
+    <text class="label" x="420" y="705" text-anchor="end">TX</text>
+    <circle class="dot dot-orange" cx="440" cy="735" r="5"/>
+    <text class="label" x="420" y="740" text-anchor="end">RX</text>
+
+    <line class="wire red" x1="445" y1="630" x2="535" y2="630"/>
+    <line class="wire gray" x1="445" y1="665" x2="535" y2="665"/>
+    <line class="wire green" x1="445" y1="700" x2="535" y2="700"/>
+    <line class="wire orange" x1="445" y1="735" x2="535" y2="735"/>
+
+    <rect class="box" x="540" y="520" width="240" height="230" rx="16"/>
+    <text class="cap-sm" x="564" y="552">USB ↔ TTL ADAPTER</text>
+    <text class="sub" x="564" y="574">3.3 V logic · 57600 8N1</text>
+    <line class="divider" x1="564" y1="590" x2="756" y2="590"/>
+
+    <circle class="dot dot-red" cx="540" cy="630" r="5"/>
+    <text class="label" x="566" y="635">3V3</text>
+    <circle class="dot dot-gray" cx="540" cy="665" r="5"/>
+    <text class="label" x="566" y="670">GND</text>
+    <circle class="dot dot-green" cx="540" cy="700" r="5"/>
+    <text class="label" x="566" y="705">RX</text>
+    <circle class="dot dot-orange" cx="540" cy="735" r="5"/>
+    <text class="label" x="566" y="740">TX</text>
+    <text class="tiny" x="564" y="608">set jumper to 3.3 V</text>
+
+    <line class="wire gray" x1="780" y1="680" x2="820" y2="680"/>
+    <line class="wire gray" x1="820" y1="680" x2="820" y2="610"/>
+    <line class="wire gray" x1="820" y1="610" x2="870" y2="610"/>
+    <text class="tiny" x="786" y="668">USB</text>
+
+    <!-- ================= SHARED SERVER ================= -->
+    <rect class="box-soft" x="870" y="130" width="150" height="620" rx="14"/>
+    <text class="cap" x="890" y="164">PISONET</text>
+    <text class="label" x="890" y="190">SERVER</text>
+    <line class="divider" x1="890" y1="206" x2="1000" y2="206"/>
+
+    <text class="tiny" x="890" y="238">USB 1 · coin</text>
+    <text class="tiny" x="890" y="258">RS232 / CTS</text>
+    <circle cx="1000" cy="244" r="5" fill="var(--success)"/>
+    <line class="wire gray" x1="850" y1="230" x2="870" y2="230"/>
+
+    <text class="tiny" x="890" y="606">USB 2 · finger</text>
+    <text class="tiny" x="890" y="626">TTL / UART</text>
+    <circle cx="1000" cy="612" r="5" fill="var(--success)"/>
+
+    <text class="tiny" x="890" y="696">COM3 + COM4</text>
+    <text class="tiny" x="890" y="716">ttyUSB0 + ttyUSB1</text>
+    <text class="tiny" x="890" y="744">separate ports</text>
+
+    <text class="tiny" x="40" y="792">Fingerprint: 3.3 V TTL UART. Never connect it to the RS232 DB9 adapter.</text>
+  </svg>
+  </div>
+
+  <div class="facts">
+    <div class="card">
+      <h2>Coin / RS232</h2>
+      <table>
+        <thead><tr><th>Pin</th><th>Signal</th><th>Connect to</th></tr></thead>
+        <tbody>
+          <tr><td>5</td><td>GND</td><td>Acceptor GND, 12 V PSU negative, adapter ground</td></tr>
+          <tr><td>8</td><td>CTS</td><td>Acceptor COIN through the 1 kΩ series resistor</td></tr>
+          <tr><td>7</td><td>RTS</td><td>10 kΩ pull-up to pin 8 only — not a power output</td></tr>
+          <tr><td>2, 3</td><td>TXD, RXD</td><td>Not connected</td></tr>
+        </tbody>
+      </table>
+      <h2 class="subhead">Fingerprint UART</h2>
+      <table>
+        <thead><tr><th>Pin</th><th>Signal</th><th>Connect to</th></tr></thead>
+        <tbody>
+          <tr><td>VCC</td><td>3.3 V</td><td>Adapter 3V3 — 3.3 V recommended</td></tr>
+          <tr><td>GND</td><td>GND</td><td>Adapter GND — common ground required</td></tr>
+          <tr><td>TX</td><td>TX</td><td>Adapter RX (TX → RX)</td></tr>
+          <tr><td>RX</td><td>RX</td><td>Adapter TX (RX ← TX)</td></tr>
+          <tr><td>TOUCH</td><td>optional</td><td>Finger-detect output; leave unconnected if unused</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Before power-up</h2>
+      <div class="notes">
+        <div class="note warn"><span class="badge"></span><span><b>1 kΩ is series; 10 kΩ is the pull-up.</b> Do not replace the 10 kΩ with 1 kΩ.</span></div>
+        <div class="note warn"><span class="badge"></span><span><b>Do not put 12 V on CTS or on the fingerprint UART.</b> Both are low-voltage inputs.</span></div>
+        <div class="note warn"><span class="badge"></span><span><b>AS608 uses 3.3 V TTL logic, not RS232.</b> Use a 3.3 V USB–TTL adapter, never the DB9 RS232 adapter.</span></div>
+        <div class="note"><span class="badge"></span><span><b>Cross TX/RX:</b> module TX → adapter RX; module RX → adapter TX. GND common.</span></div>
+        <div class="note"><span class="badge"></span><span><b>Power:</b> if the adapter’s 3.3 V pin cannot supply the module, use a separate 3.3 V supply with a common GND.</span></div>
+        <div class="note ok"><span class="badge"></span><span><b>Bench test:</b> short CTS to GND once for the coin; the fingerprint should be detected on its own COM port.</span></div>
+        <div class="note"><span class="badge"></span><span><b>USB fingerprint reader?</b> Plug it directly into the server and skip the USB–TTL adapter.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="footer">Coin defaults to 9600 8N1; the AS608 defaults to 57600 8N1. Both adapters appear as separate ports — for example <code>COM3</code> for the coin and <code>COM4</code> for the fingerprint, or <code>ttyUSB0</code> and <code>ttyUSB1</code> on Linux. Enable the coin slot and set <code>coin_pulse_centavos</code> (100 = ₱1 per pulse). This is wiring only: the current build still needs a fingerprint driver before registration can be enabled.</p>
+</div>
+</body>
+</html>

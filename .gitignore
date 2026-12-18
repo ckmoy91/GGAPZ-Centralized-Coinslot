@@ -1,0 +1,19 @@
+# Build output and deployed binaries
+bin/
+dist/
+obj/
+Pisonet/
+ref-1.0.8/
+_check/
+*.exe
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+patch-board*.ps1
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
