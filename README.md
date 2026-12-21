@@ -1,163 +1,136 @@
-# Pisonet Accounts + Vouchers (API integration)
+# Pisonet Accounts + Vouchers
 
-A LAN-based account/voucher system for coin-operated pisonet PCs, built to talk to
-your existing custom timer software through a small local HTTP endpoint.
+A LAN-based account and voucher system for coin-operated pisonet shops. It keeps customer
+balances, coin drops, play sessions, vouchers and sales reports in one place, and connects
+to the timer software already running on your PCs.
 
-- **Server** (`Pisonet.Server.exe`) — accounts, balances, sessions, vouchers, reports.
-  Single process. MySQL/MariaDB (XAMPP) is the only storage.
-- **Agent** (`Pisonet.Agent.exe`) — full-screen kiosk on each client PC. The account
-  panel offers **Login · INSERT COIN · Log out**, and the agent tells your timer to
-  add time. Each PC pairs itself by its network card's **MAC address**.
-- **TimerStub** (`Pisonet.TimerStub.exe`) — a simulation of the `/addtime` endpoint,
-  and the reference contract for wiring the real timer.
-- **StatusBoard** (`Pisonet.StatusBoard.exe`) — the counter board where staff log
-  customers in, take coins, and start play on a PC.
+## What is in the package
 
-Language: **C# / .NET Framework 4.8** (preinstalled on Windows 10/11). No NuGet, no
-runtime download, no IIS. Compiles with the in-box `csc.exe`.
+| Program | What it does |
+|---|---|
+| **Pisonet.Server.exe** | The shop server. Handles accounts, balances, sessions, vouchers, coins and reports. It stores everything in MySQL/MariaDB (XAMPP). One server runs for the whole shop. |
+| **Pisonet.Agent.exe** | The kiosk on each customer PC. Shows **Login · INSERT COIN · Log out**, signs the customer in, starts the timer, and returns to the login screen when the session ends. |
+| **Pisonet.StatusBoard.exe** | The counter screen. Staff log customers in, take coins, pick a PC and press START. |
+| **Pisonet.TimerStub.exe** | A test timer. It accepts the same `/addtime` call as your real timer, so you can test the whole flow before wiring the real timer. |
+| **admin.html** | The admin page served by the server. Use it for Clients, Accounts, Vouchers, Coins and Sales Report. |
 
----
-
-## What's new (1.0.8 → 1.0.14)
-
-- **1.0.8 — `+ COIN` / INSERT COIN is refused when it should be.** Pressing INSERT
-  COIN while a session is running, while the coin slot is already waiting for this
-  customer, or while somebody else is signed in at the counter / holding the coin
-  slot now shows the reason on the agent panel instead of doing nothing or stealing
-  the other customer's window.
-- **1.0.8 — the counter board START cannot steal an account (1.0.7 rule).** If a PC
-  already has an account on its panel, starting a different customer there is
-  refused with **PC IN USE** and the reason ("That PC is signed in as Testes. Log
-  that account out first."). No minutes are deducted when it is refused.
-- **1.0.9 — PCs are identified by MAC address** instead of by a per-PC token. The
-  admin page's PCs tab shows each PC's MAC; a renamed machine still knows which PC
-  it is.
-- **1.0.9 — new storage layout.** Coins, sessions and time balances live in proper
-  tables (`coin_events`, `sessions`, `ledger`, `customers`, `pcs`, `vouchers`) with
-  reporting views for daily sales and coin reports.
-- **1.0.10 — connection-loss cutoff.** If a kiosk loses the server during paid
-  time, the bar shows a **NO SERVER** countdown and a toast warns the customer;
-  after 4 failed polls (about 8 seconds) the session is cut off, parked and
-  refunded automatically when the server comes back. The server also notices PCs
-  that stopped talking (offline after 10 s, stale sessions swept after 45 s).
-- **1.0.11 — one account row on the panel:** `Login · INSERT COIN · Log out`.
-- **1.0.12 — coin-slot reader rewritten.** Pulses are counted when the pulse
-  **starts** (not on every edge), the reader measures pulse widths and adapts
-  itself to short or long pulses, and it rejects a doubled pulse so nobody gets
-  free time. The Coins tab has a new **What the slot is reading** panel (see
-  section 8).
-- **1.0.14 — rebuild of the shipped installer** from the current source, with all
-  of the above included.
+Built with **C# / .NET Framework 4.8**. Windows 10 and 11 already include what is needed.
+There is no NuGet package, no installer prerequisite and no IIS. The build script uses the
+`csc.exe` that comes with Windows.
 
 ---
 
-## 1. Build
+## What's new
+
+- **3-month coin log - CCTV-style retention.** The coin log keeps the newest **3 calendar months** of drops and deletes the oldest month when a new month starts. It no longer wipes the whole log on the 1st. See [Coin log and sales report](#coin-log-and-sales-report).
+- **Sales Report: Time consumed by PC.** The old "By PC" card showed where coins were dropped. It now shows the actual play time consumed on each PC in the selected date range.
+- **Sales Report: Last 3 months button.** The range picker now has a **Last 3 months** shortcut to match the new coin log window.
+- **Admin Clients list shows the user.** Online clients show the username of the account signed in on that PC instead of just saying "online".
+- **Coin-slot reader improvements.** Pulses are counted when each pulse starts, the reader adapts to short and long pulses, and doubled pulses are rejected.
+- **Coin drop fixes.** Logging in and inserting a coin at the counter now shows the account name in the success message instead of calling it "unclaimed".
+- **Kiosk bar notifications.** Notifications stay outside the session bar and do not cover the customer's timer.
+- **StatusBoard layout.** The board adapts to 10 to 50 clients and stays readable on 1440x900, 1366x768 and 1280x720 screens.
+- **Older releases (1.0.8 to 1.0.14).**
+  - INSERT COIN is refused with a reason when a session is already running, the coin slot is waiting for someone else, or another account is signed in at the counter.
+  - The counter START button refuses a different customer on a PC that already has an account signed in (**PC IN USE**).
+  - PCs pair by MAC address instead of a copied per-PC token.
+  - A lost connection shows **NO SERVER** and cuts the session off instead of letting the customer play free.
+  - The shipped installer is rebuilt from the current source.
+
+---
+
+## Quick start
+
+### 1. Build
 
 ```powershell
 cd <this folder>
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Output lands in `bin\`:
+The output goes to `bin\`:
 
-```
+```text
 bin\Pisonet.Server.exe
 bin\Pisonet.Agent.exe
 bin\Pisonet.TimerStub.exe
+bin\Pisonet.Watchdog.exe
+bin\Pisonet.StatusBoard.exe
 bin\admin.html
 ```
 
-If you have Visual Studio, you can also drop the `src` folders into a solution, but
-the script is the supported path.
+Using Visual Studio is optional. `build.ps1` is the supported build path.
 
----
+### 2. Prepare MySQL / MariaDB
 
-## 2. Run the server
+Follow **[SETUP-MYSQL.md](SETUP-MYSQL.md)**. In short:
 
-On the owner/cashier PC:
+1. Install XAMPP and start **MySQL** (and Apache if you want phpMyAdmin).
+2. Import `db/schema.sql` in phpMyAdmin.
+3. Install the **MariaDB ODBC driver**.
+4. Copy `db.config.example` to `bin\db.config` and edit the Driver, User and Password.
+5. Start the server. It should print `Storage : MySQL / MariaDB`.
+
+All data is stored in the `pisonet` database. Back it up from phpMyAdmin using **Export**,
+or use `mysqldump`.
+
+### 3. Start the server
+
+On the owner or cashier PC:
 
 ```powershell
 .\bin\Pisonet.Server.exe --port 8080
 ```
 
-It prints something like:
+You should see:
 
-```
+```text
 Storage    : MySQL / MariaDB  (C:\...\bin\db.config)
 Listening  : http://+:8080/
 Admin page : http://localhost:8080/
 ```
 
-On first start the server **generates** the admin token and saves it to
-MySQL (`config.admin_token`). It is not printed, and the admin page does not
-ask for it — the page is served with the token embedded and logs in
-automatically.
-
-To inspect or change it:
-
-```sql
-SELECT admin_token FROM config WHERE id = 1;
-UPDATE config SET admin_token = 'your-own-secret' WHERE id = 1;
-```
-
-Restart the server after changing it.
-
-**First run needs a URL reservation** (once, as Administrator), because Windows
-restricts `http://+:port/` bindings:
+The first run needs a one-time URL and firewall reservation. Run these in an **Administrator**
+PowerShell:
 
 ```powershell
 netsh http add urlacl url=http://+:8080/ user=%USERNAME%
 netsh advfirewall firewall add rule name="Pisonet Server" dir=in action=allow protocol=TCP localport=8080
 ```
 
-Then the server can run as a normal user. If you skip this, it will tell you and exit.
+If you skip this, the server tells you and exits. For a one-PC test, `.\bin\Pisonet.Server.exe --local-only --port 8080`
+keeps it on `http://localhost:8080/` without the reservation.
 
-Open `http://localhost:8080/` — no token prompt; the page is already authorized.
+### 4. Open the admin page
 
-All data lives in MySQL (`pisonet` database). Back it up with phpMyAdmin
-→ Export, or `mysqldump` (see `SETUP-MYSQL.md`).
+Open `http://localhost:8080/` in a browser on the server PC.
 
-### Using MySQL / MariaDB (XAMPP) instead
+- If this is a new server, the page asks you to **create the first admin account**.
+- If an admin already exists, log in with the admin username and password.
+- The admin login is cleared when the browser tab or window closes. A page refresh keeps you
+  signed in.
 
-See **`SETUP-MYSQL.md`** for the full walkthrough. In short:
+Use the tabs across the top: **Clients**, **Accounts**, **Vouchers**, **Coins** and **Sales Report**.
 
-1. Install XAMPP, start Apache + MySQL.
-2. Import `db/schema.sql` in phpMyAdmin.
-3. Install the MariaDB ODBC driver.
-4. Edit `bin\db.config` (Driver / User / Password).
-5. Start the server. It prints `Storage : MySQL / MariaDB`.
+### 5. Add the PCs
 
-You get real tables (`customers`, `sessions`, `ledger`, `vouchers`, `coin_events`,
-`pcs`, `config`) and the reporting views `v_daily_sales`, `v_pc_daily`,
-`v_customer_activity`, `v_customer_accounts` and `v_voucher_batches` for
-phpMyAdmin.
+PCs pair by **MAC address**. In **Clients**:
 
+- Type a name such as `PC-01` and press **Add client** to create an empty waiting slot, or
+- Start the agent on a new PC and it appears as `PC-01`, `PC-02`, and so on.
 
+The Clients table shows **ID**, **Name**, **MAC (pairs the PC)**, **Status**, **Last seen** and
+the control buttons. An online client shows the username of the account using that PC.
+Use **Set MAC** if you want a specific network card bound to a specific PC name. There is no
+token to copy or rotate. Delete a PC when it is retired.
 
----
+### 6. Install the agent on each customer PC
 
-## 3. Add your PCs (as many as you want)
+Copy the agent and its support files to each customer PC. On first run, or when the PC's MAC
+cannot be read, the agent shows its setup dialog. Press **Ctrl+Shift+A** at any time to open
+the agent admin menu, where the PC's MAC is shown read-only for pairing.
 
-PCs **pair themselves by MAC address**. On the admin page → **PCs**:
-
-- Type `PC-01` → **Add PC** to create an empty waiting slot. The first kiosk that
-  connects with no matching MAC adopts it (if it is still empty), or
-- Just start the agent on a new PC: it is recognised by its network card and
-  appears as `PC-01`, `PC-02`, … automatically.
-
-The PCs tab shows `ID | Name | MAC (pairs the PC) | Status | Last seen`. You can
-type or change a MAC with **Set MAC** if you want to bind a specific card to a
-specific PC name. There is no token to copy or rotate any more; delete a PC when
-it is retired.
-
----
-
-## 4. Configure and run an agent
-
-Copy `bin\Pisonet.Agent.exe` to a client PC. On first run (when it cannot read its
-MAC address) it shows the admin setup dialog; otherwise right-click/ADMIN or
-**Ctrl+Shift+A** opens the agent admin menu, where the PC's MAC is shown read-only
-for pairing. Edit `agent.json` next to the exe if you prefer:
+The agent reads `agent.json` next to the exe. A simple example:
 
 ```json
 {
@@ -169,24 +142,226 @@ for pairing. Edit `agent.json` next to the exe if you prefer:
 }
 ```
 
-Run it again. The kiosk shows the account panel with **Login · INSERT COIN · Log
-out**.
+`ServerUrl` must be the server PC's LAN address, not `localhost`. Give the server PC a static
+IP address or a DHCP reservation in your router.
 
-- **Ctrl+Shift+Q** closes the agent (for you; customers won't find it).
-- Alt+F4 is swallowed.
-- To start the agent automatically at login, put a shortcut in
-  `shell:startup`, or use Task Scheduler with "At log on".
+- **Ctrl+Shift+Q** closes the agent. Customers will not normally find it.
+- Alt+F4 is ignored.
+- To start the agent automatically at login, put a shortcut in `shell:startup`, or create a
+  Task Scheduler task that runs **At log on**.
 
-`ServerUrl` must be reachable from the client: use the server PC's LAN IP, not
-`localhost`. Make the server PC's IP static/reserved in your router.
+### 7. Optional: start the test timer
+
+Run the timer stub on the server PC while testing:
+
+```powershell
+.\bin\Pisonet.TimerStub.exe --port 9000 --token timer-secret
+```
+
+It accepts the same calls as the real timer. When you are ready, point the agent's `TimerUrl`
+at your real timer and follow [Wire your timer](#wire-your-timer).
 
 ---
 
-## 5. Wire your custom timer software
+## Daily use
+
+### Counter and status board
+
+The status board is the staff screen:
+
+1. Pick the PC the customer will use.
+2. Log the customer in with their username and PIN.
+3. Insert coins now, if the customer is paying cash.
+4. Press **START**.
+
+If a PC already has a different account signed in, the board refuses the start and shows
+**PC IN USE** with the reason. No minutes are deducted for a refused start. The kiosk's
+START always plays the account that was placed on that PC.
+
+### Customer PC
+
+The customer PC runs the full-screen agent. After the counter logs them in, the panel shows
+**Login · INSERT COIN · Log out**:
+
+- Press **START** to begin play.
+- Press **INSERT COIN** to pay at the counter coin slot. See [Inserting coins from the PC](#inserting-coins-from-the-pc).
+- Press **Log out** when finished.
+
+When a session ends, the account stays on the panel for a short time and then logs out on
+its own. The default is 120 seconds, set by **Clients -> Account panel logoff**; `0` means
+never log out automatically. The last 20 seconds show a countdown such as
+"Logging out in 14s". The countdown does not reset when someone touches the mouse or keyboard.
+
+### Inserting coins from the PC
+
+The acceptor lives at the counter, so that is where the money goes. The customer can open
+an insert window from their PC:
+
+1. The counter puts the customer on a PC.
+2. On that PC the customer presses **INSERT COIN**. The server holds the coin slot for
+   them for the **PC INSERT COIN window** (default 30 seconds, set in **Coins**).
+3. The customer drops coins. Every drop is credited to that PC's account and the balance
+   on the kiosk updates.
+4. When the window closes, the customer presses **START** on the PC.
+
+A coin restarts the window; clicking or moving the mouse does not. The counter refuses the
+request if a different account is signed in there, or if the coin slot is already waiting
+for another customer, so two customers' money never mixes. Pressing **INSERT COIN** while a
+session is running, or while the customer's own window is open, shows the reason instead of
+doing nothing.
+
+The counter login is also a heartbeat. If the status board is closed, the login expires in
+about 15 seconds instead of blocking every PC.
+
+### Accounts and vouchers
+
+- **Create an account:** **Accounts -> Create a user account** (username, PIN).
+- **Top up:** on the account row press **Top up**, then pick a peso amount. The controls
+  also include **+1 minute** and **+5 minutes** for manual adjustments; these are not counted
+  as sales.
+- **Vouchers:** **Vouchers** -> choose a value, press **Generate**, then copy or print the
+  codes. Codes are redeemed from the admin page, not from the customer PC.
+- **Rate:** the default is 25 centavos per minute, which is **P1.00 = 4 minutes**. Changing
+  the rate does not change minutes already on an account.
+
+A voucher is a prepaid block of minutes, sold for cash. Because it gives minutes rather than
+pesos, a later rate change does not reprice old vouchers.
+
+---
+
+## Coins and the coin acceptor
+
+### Wiring the slot
+
+- Connect the acceptor's **COIN / pulse output** to **CTS** on the RS232 DB9 adapter
+  (FTDI USB-serial). Connect the acceptor's **GND** to the adapter's **GND** (DB9 pin 5 or
+  the adapter ground pin). Use the acceptor's own power supply.
+- The server holds the RTS line (pin 7) high with a 10k pull-up, so the line is normally
+  **idle HIGH**. Each pulse pulls it **LOW**. The reader learns the idle level when the port
+  opens, so inverted wiring also works, but idle high / pulse low is the standard setup.
+- Program the acceptor so pulses match money: **P1 = 1, P5 = 5, P10 = 10 pulses**.
+- On the admin page, open **Coins**. Set the COM port to the one Windows gives the USB adapter
+  (Device Manager -> Ports). Tick **Coin slot enabled** and press **Save**. The page reports
+  `open on COMx` or the exact port error.
+- Set **1 pulse (centavos)** to `100` unless your acceptor is programmed differently.
+
+Pulses are grouped into drops. After the line is quiet for 0.7 seconds, the drop is saved as
+one row: pulses times the pulse value. A P5 coin is one row with 5 pulses. A coin dropped while
+nobody has the slot armed goes into **Unclaimed** until the owner assigns it from the admin
+page.
+
+### Coin log and sales report
+
+The coin log works like a **CCTV drive**: it keeps recording and overwrites the oldest
+month when the window moves forward.
+
+- The log keeps the newest **3 calendar months**: the current month plus the two before it.
+  For example, in December it holds October, November and December.
+- When the first drop of a new month arrives, the window advances by one month. Only the
+  **oldest whole month** is removed from memory and from the `coin_events` MySQL table. In
+  January, October is deleted and November, December and January remain.
+- The **Coins** tab shows the retained drops, newest first, 25 per page.
+- **Sales Report** reads the same retained drops. Use **Last 3 months** to see the whole
+  retained window, or pick any From and To dates inside it.
+
+The **Sales Report** also shows:
+
+- money collected, inserts, coins and test drops;
+- **Time consumed by PC**, based on actual session play time in the selected date range.
+  Pending sessions and zero-second sessions are not counted;
+- top 5 accounts by coins;
+- daily and monthly totals;
+- **Export CSV** for the daily rows.
+
+Test drops made with the **P1 / P5 / P10** buttons are always listed separately and are never
+counted as money.
+
+### Coin reader
+
+The reader in the server:
+
+- **counts pulse starts** - one pulse is one count, even when a pulse runs straight into the
+  next coin;
+- **adapts** its debounce window to the pulse widths and gaps it measures, so short and long
+  pulses both count without changing settings;
+- **rejects doubled pulses** that arrive too close together, so one coin cannot give free
+  time;
+- **ignores chatter** that disappears before the debounce ends.
+
+### "What the slot is reading" panel
+
+Under the coin settings, **What the slot is reading** explains what the server sees on the
+acceptor line:
+
+| Line on the panel | What it means |
+|---|---|
+| **Line: idle** | The port is open and no pulse is arriving. |
+| **Line: PULSE arriving** | The line is away from idle; a pulse is in progress. |
+| **Last drop** | When the last drop was saved, its pulses and peso value, and whether it came from the slot or was a simulated test. |
+| **Last pulse width** | Width of the most recent pulse in milliseconds. |
+| **Typical pulse / Typical gap / Start to start** | What the reader has learned from real pulses. It says "learning" until enough pulses arrive. |
+| **Pulses counted / Drops counted** | Hardware counts since the server started. |
+| **Chatter ignored** | Brief line changes filtered out as noise. |
+| **Doubled pulses rejected** | Pulse starts rejected by the doubled-pulse guard. |
+| **Reader settings in use** | The debounce and doubled-pulse cutoff currently applied. These adapt automatically. |
+
+The verdict under the numbers tells you what to check:
+
+- **Coin slot is switched off** - tick **Coin slot enabled** and press **Save**.
+- **Cannot open COMn** - the server cannot see an acceptor on that port. Check the USB
+  adapter, COM port number and cable.
+- **No pulses have reached the server yet** - the port is open but the line has not moved.
+  Drop a real coin. If the P1/P5/P10 test buttons work but this stays at zero, the real
+  acceptor is not reaching the server. Check the wiring, port and acceptor programming.
+- **The slot is sending pulses** - hardware is reaching the server. The panel shows the pulse
+  width and gap it measured.
+
+---
+
+## Sessions, time and refunds
+
+1. The counter or kiosk starts a session.
+2. The server checks the PIN and balance, **deducts the minutes up front**, opens the
+   session and writes a ledger row. Prepaid time is crash-safe.
+3. The agent tells the timer to add the time.
+4. If the timer rejects the request, the agent calls `/end?failed` and the server **refunds
+   the full amount**. Nobody is charged for time they did not get.
+5. The agent sends a heartbeat every 60 seconds and reports elapsed seconds when the session
+   ends.
+
+By default, unused minutes are **not** refunded, which matches coin behavior. Turn on
+**Refund unused minutes** in the settings for a pro-rated early logout.
+
+### If a PC loses the server
+
+If a kiosk loses the server during paid time, its bar changes to **NO SERVER 6s** and a toast
+warns the customer. If the server is still unreachable after 4 failed two-second polls (about
+8 seconds), the session is cut off, the kiosk returns to the account panel, and the session is
+parked. When the server comes back, the session is settled with a refund.
+
+The server marks a PC offline after 10 seconds of silence and sweeps sessions whose kiosk has
+been silent for more than 45 seconds.
+
+### Idle auto-shutdown and logoff
+
+On the **Clients** tab, **Kiosk behaviour** applies to every PC:
+
+- **Idle auto-shutdown (seconds)** - shutdown counting starts 10 seconds after the agent
+  opens. Logging in or playing cancels it. Set `0` to turn it off.
+- **Account panel logoff (seconds)** - how long the kiosk waits after a session before logging
+  the account out. Set `0` to never log out automatically.
+- **Timer port** and **Timer token** - the address and secret the agents use to reach the
+  timer.
+
+Changes reach agents and the TimerStub within a few seconds.
+
+---
+
+## Wire your timer
 
 The agent calls one endpoint after the server approves a session:
 
-```
+```text
 POST http://127.0.0.1:9000/addtime
 X-Timer-Token: timer-secret
 Content-Type: application/json
@@ -194,249 +369,33 @@ Content-Type: application/json
 { "seconds": 1200, "ref": "s_ab12cd34ef56" }
 ```
 
-Rules the real timer must follow:
+The real timer must:
 
-1. **Verify `X-Timer-Token`** and reject mismatches.
-2. **Idempotency:** if `ref` was already applied, do *not* add time again. Return
+1. Verify `X-Timer-Token` and reject mismatches.
+2. Be idempotent for `ref`. If a `ref` was already applied, do not add time again; return
    `{"ok":true,"duplicate":true}`. This makes agent retries safe.
-3. **Add `seconds`** to the current session's remaining time (or start one).
+3. Add `seconds` to the current session's remaining time, or start a session.
 4. Return JSON with `ok: true`.
 
-`Pisonet.TimerStub.exe` is a working implementation of exactly that, using a
-`HashSet` of `ref` values. Run it while testing the agent:
+`Pisonet.TimerStub.exe` is a working example. It keeps a `HashSet` of `ref` values. For your
+real timer this is usually about 20 lines: read the body, check the token, deduplicate on
+`ref`, and call the same `AddSeconds()` function your coin acceptor already calls. You are
+only giving that function a second input path.
 
-```powershell
-.\bin\Pisonet.TimerStub.exe --port 9000 --token timer-secret
-```
-
-For your real software it is usually ~20 lines: parse the body, check the token,
-dedupe on `ref`, and call the **same `AddSeconds()` function your coin acceptor
-already calls**. You are only giving that function a second input path.
-
-> Do **not** integrate by writing into the timer's database. See the API-vs-DB
-> discussion: schema coupling, RAM-cached state, and duplicate credits all make the
-> DB path fragile. The endpoint is the contract.
+> Do **not** integrate by writing directly into the timer's database. Schema changes,
+> RAM-cached state and duplicate credits make that fragile. The HTTP endpoint is the contract.
 
 ---
 
-## 6. Accounts and vouchers
+## Remote access with Tailscale
 
-- **Create account:** Admin → Customers → username + PIN (+ optional starting minutes).
-- **Top up:** Customers → *Top up* → minutes + cash received (centavos).
-  Example: 60 minutes, 1500 centavos = P15.
-- **Vouchers:** Vouchers → set count / minutes / peso value / valid days → *Generate*.
-  Copy the codes to print. Codes are redeemed from the admin panel — the PCs have
-  no redeem box any more; a PC's account panel offers **INSERT COIN** instead.
-- **Rate:** Settings → *centavos per minute*. Default 25 = **P1.00 = 4 minutes**.
-  Changing the rate does **not** change minutes already on an account.
-
-A voucher is a prepaid block of minutes, sold for cash. Because it grants minutes
-(not pesos), a later rate change doesn't silently reprice old vouchers.
-
-### Inserting coins from the PC
-
-The coin acceptor lives at the counter, so that is where money is added:
-
-1. The customer already has an account on a PC (the counter put them there).
-2. They press **INSERT COIN** on that PC. The server signs them in on the counter
-   board for a short window (Coins tab → *PC INSERT COIN window*, default **30 s**)
-   and holds the coin slot for them.
-3. They drop coins. Every drop lands on that PC's account, and the balance on the
-   panel updates by itself while they are still standing there.
-4. The window closes, the board goes back to its login screen, and the customer
-   presses **START** on the PC.
-
-The window is a plain countdown from the button press. **A coin restarts it**; a
-click, a key or a mouse move does not, so nobody can keep the coin slot open by
-poking the screen.
-
-The counter refuses the request while a different account is signed in there
-("ckmoy is signed in at the counter"), and while the coin slot is already waiting
-for another customer ("The coin slot is in use by ... Please wait a moment."), so
-two customers' money never mixes. Pressing **INSERT COIN** while a session is
-running, or while your insert window is already open, shows the reason on the
-panel instead of silently doing nothing. The counter login itself is a heartbeat:
-if the board is closed, the login expires in about 15 seconds instead of blocking
-every PC forever.
-
-### Logging the panel out on its own
-
-When a session ends the customer lands back on the account panel with their
-remaining time. After a while the kiosk logs that account out by itself — the next
-customer must not find a stranger's name, balance and START button waiting. The
-timeout is **Clients tab → Account panel logoff (seconds)**, default **120**
-(2 minutes), `0` = never log out on its own.
-
-The last 20 seconds are shown as *"Logging out in 14s"*. It is a plain timer: the
-same wait for everybody. Clicks, keys and mouse movement deliberately do **not**
-restart it, so leaving a hand on the mouse cannot keep somebody's balance on
-screen. The counter board behaves the same way and shows the last seconds in a red
-**SIGN OFF 12s** chip next to the customer's name.
-
----
-
-## 7. How a session settles
-
-1. Agent → `POST /api/agent/start` with username, PIN, minutes.
-2. Server checks the PIN and balance, **deducts the minutes up front**, opens a
-   session, writes a ledger row. Prepaid = crash-safe.
-3. Agent tells the timer to add the time.
-4. If the timer rejects the request, the agent calls `/end?failed` and the server
-   **refunds the full amount** — nobody is charged for time they didn't get.
-5. Agent heartbeats every 60 s. On timeout/end it reports elapsed seconds.
-
-**Refunds:** by default, unused minutes are *not* refunded (matches coin behavior).
-Turn on *Refund unused minutes* in Settings for pro-rated early logout.
-
-**Crash/offline (1.0.10):** if a client loses the server mid-session, the floating
-bar changes to **NO SERVER 6s** (counting down) and a toast warns the customer. If
-the server is still unreachable after 4 failed 2-second polls (about 8 seconds)
-the session is cut off, the kiosk returns to the account panel, and the unfinished
-session is parked; when the server is reachable again it is settled with a
-refund. The server marks a PC offline after 10 seconds of silence and sweeps
-sessions whose kiosk has been silent for more than 45 seconds (with refund).
-
-**START cannot steal an account:** the counter board refuses to start a different
-customer on a PC that already has an account on its panel (**PC IN USE** — "That
-PC is signed in as Testes. Log that account out first."). No minutes are deducted
-for a refused start. The kiosk's **START** always plays the account the counter
-put on that PC.
-
----
-
-## 8. Coin acceptor (hardware)
-
-### How the slot should be wired
-
-- The acceptor's **COIN / pulse output** goes to **CTS** of the RS232 DB9 adapter
-  (FTDI USB–serial), and the acceptor's **GND** goes to the adapter's **GND** (DB9
-  pin 5, or the adapter's ground pin). The acceptor uses its own power supply.
-- The server holds the RTS line high (pin 7, 10k pull-up rail), so the line sits
-  **idle HIGH** and each pulse pulls it **LOW** for its width. The reader learns
-  the idle level when the port opens, so inverted wiring also counts, but the
-  standard setup is idle high / pulse low.
-- Program the acceptor so pulses match money: **P1 = 1, P5 = 5, P10 = 10 pulses**.
-  In the admin page → **Coins** tab set **1 pulse = 100 centavos** (₱1 per pulse)
-  unless your acceptor is programmed differently.
-- Set the COM port to the one Windows gives the USB adapter (Device Manager →
-  Ports), tick **Coin slot enabled**, and press **Save**. The page reports
-  `open on COMx` or the exact error if the port cannot be opened.
-- Pulses are grouped into drops: after the line has been quiet for **0.7 s**, the
-  drop is banked as one row (pulses × 1 pulse value), so a ₱5 coin is one row with
-  5 pulses. A coin dropped while nobody has the slot armed is kept in the
-  **Unclaimed** pool — nothing is ever thrown away.
-
-### The coin reader (1.0.12)
-
-- **Counts pulse starts.** A pulse is counted when the line leaves its idle level
-  (the start of the pulse), not when it returns. One pulse = one count, even when
-  the pulse runs straight into the next coin's gap.
-- **Self-correction.** The reader measures each pulse width and the gaps between
-  pulses, and adapts its debounce window to what the slot actually sends. Short
-  pulses (a few ms) and long pulses both count without changing settings.
-- **Doubled-pulse guard.** If one coin produces two pulse starts far too close
-  together (relative to the learned start-to-start period), the second is rejected
-  as a doubled pulse / bounce, so nobody gets free time and the shop does not lose
-  money.
-- **Chatter ignored.** A line change that vanishes before the debounce ends is
-  counted as ignored chatter, not as a pulse.
-
-### Reading the "What the slot is reading" panel
-
-Admin → **Coins** → the card under the settings shows, in plain words, what the
-server sees on the acceptor line:
-
-| Line on the panel | What it means |
-|---|---|
-| **Line: idle (line sitting HIGH/LOW)** | Port is open and no pulse is arriving. |
-| **Line: PULSE arriving (line HIGH/LOW)** | The line is currently away from idle — a pulse is in progress. |
-| **Last drop** | When the last drop was banked, how many pulses it had, its peso value, and whether it came **from the slot** or was a **simulated test** (simulated drops never count as money). |
-| **Last pulse width** | Width of the most recent pulse in milliseconds. |
-| **Typical pulse / Typical gap / Start to start** | What the reader has learned from real pulses so far ("learning" until enough pulses arrive). |
-| **Pulses counted / Drops counted** | Hardware pulses and coin drops seen since the server started. |
-| **Chatter ignored** | Brief level changes that were filtered out as noise. |
-| **Doubled pulses rejected** | Pulse starts rejected by the doubled-pulse guard. |
-| **Reader settings in use** | The debounce and doubled-pulse cutoff currently applied — they adapt automatically. |
-
-The line under the numbers gives the verdict in plain words:
-
-- **Coin slot is switched off** — enable it in the settings and Save.
-- **Cannot open COMn** — the server cannot see an acceptor on that port; check the
-  USB adapter, the COM port number and the cable.
-- **No pulses have reached the server yet** — the port is open but the line has
-  not moved. Drop a real coin; if P1/P5/P10 work but this still says zero, those
-  were simulated — the real acceptor is not reaching the server (wiring, port or
-  acceptor programming).
-- **The slot is sending pulses** — hardware is reaching the server; the numbers
-  tell you the pulse width and gap it is sending.
-
-The **P1 / P5 / P10** test buttons feed the same money path as real coins
-(`/coins/simulate`), so the whole credit flow can be verified without the
-acceptor installed; they show up in **Last drop** as *simulated test - never
-money* and do not add to **Pulses counted**.
-
----
-
-## 9. Security notes
-
-- PINs are PBKDF2 (100k iterations, per-user salt). 5 bad attempts → 60 s lockout.
-- Each PC is identified by its network card's **MAC address** (sent as `X-Pc-Mac`),
-  not by a per-PC token; an already-paired PC that still sends an old token is
-  still accepted. MAC addresses can be spoofed on the local network, so keep the
-  server on the shop LAN (or behind Tailscale) as before.
-- Admin token is separate; keep it off the client PCs.
-- Bind to the LAN only. If you ever expose the server to the internet, put TLS in
-  front of it — this build speaks plain HTTP.
-- Kiosk lockdown is best-effort. A customer with local Administrator can still fake
-  local time. The defense is that **balances live on the server and are deducted
-  there**, so faking local time never creates balance. Heartbeats also let you spot a
-  PC whose session ran longer than it paid for.
-- Keep the coin acceptor working as a fallback. Accounts are additive.
-
----
-
-## 10. File layout
-
-```
-build.ps1
-src/Server/     Program.cs  Api.cs  Store.cs  IStore.cs  MySqlStore.cs  Models.cs
-                Secrets.cs  CoinSlot.cs  PulseTracker.cs  admin.html
-src/Agent/      Program.cs  KioskForm.cs  AdminForm.cs  Config.cs  Http.cs
-                Prompt.cs  Machine.cs  Theme.cs  Sound.cs  Startup.cs  ...
-src/TimerStub/  Program.cs
-src/Watchdog/   Program.cs
-
-db/schema.sql        MySQL tables + reporting views
-SETUP-MYSQL.md       XAMPP / ODBC walkthrough
-db.config.example    copy to bin\db.config
-installer/           Pisonet.iss, Compile.ps1 and overrides (installer build)
-```
-
-## 11. Adding clients later
-
-1. On the new PC, install the client (or copy `Pisonet.Agent.exe` and its files) and
-   open the agent admin menu (**Ctrl+Shift+A**) to set `ServerUrl`, `PcName` and
-   the timer settings. The PC's MAC is shown read-only there.
-2. Run the agent. It pairs itself by MAC: it adopts an empty waiting slot created
-   with **Add PC**, or appears as a new `PC-xx` row automatically.
-3. If you need a specific PC name on a specific machine, use **Set MAC** on the
-   admin PCs tab (or **Edit** the name) instead of waiting for auto-pairing.
-
-No restart of the server, no rebuild, no per-client licensing logic. The admin page
-shows each PC as **online** if it has talked to the server in the last 10 seconds,
-and lists its MAC address and last seen time.
-
----
-
-## 12. Remote access from another network (Tailscale)
-
-The server listens on `http://+:8080/`, which is reachable on your LAN only. To open
-the admin page from a phone or laptop on a **different network**, use Tailscale. It
-is free for personal use, needs no router changes, and encrypts the connection.
+The server listens on `http://+:8080/`, which is reachable on your LAN only. To open the
+admin page from a phone or laptop on another network, use [Tailscale](https://tailscale.com/download).
+It is free for personal use, needs no router change and encrypts the connection.
 
 ### On the server PC
 
-1. Install Tailscale from <https://tailscale.com/download> and sign in.
+1. Install Tailscale and sign in.
 2. Start `Pisonet.Server.exe` as usual.
 3. Open the Tailscale tray icon and note the `100.x.x.x` address.
 
@@ -448,26 +407,91 @@ is free for personal use, needs no router changes, and encrypts the connection.
 
 ### If the page does not load
 
-- Make sure both devices show **Connected** in Tailscale.
-- Allow the port in Windows Firewall (run as Administrator):
+- Check that both devices show **Connected** in Tailscale.
+- Allow the port in Windows Firewall (Administrator PowerShell):
 
 ```powershell
 netsh advfirewall firewall add rule name="Pisonet Server" dir=in action=allow protocol=TCP localport=8080
 ```
 
 - Keep the server PC awake and `Pisonet.Server.exe` running.
-- On the same Wi-Fi you can also use `http://<server-LAN-IP>:8080/` (find it with `ipconfig`).
+- On the same Wi-Fi, use `http://<server-LAN-IP>:8080/` instead. Find the IP with `ipconfig`.
 
 ### Security
 
-- Tailscale encrypts traffic; do **not** forward port 8080 on your router.
+- Tailscale encrypts traffic. Do **not** forward port 8080 on your router.
 - Use a long, unique admin password.
 - Never expose MySQL port 3306.
-- The admin page speaks plain HTTP inside the tailnet; keep Tailscale running on both ends.
+- The admin page uses plain HTTP inside the tailnet. Keep Tailscale running on both ends.
 
 ### Alternatives
 
-- **Cloudflare Tunnel**: `cloudflared tunnel --url http://localhost:8080` prints a
-  temporary HTTPS URL. Convenient, but it goes through a third party.
-- **Router port forwarding + DDNS**: works, but it is plain HTTP and bots will find it.
+- **Cloudflare Tunnel:** `cloudflared tunnel --url http://localhost:8080` prints a temporary
+  HTTPS URL. It is convenient, but traffic goes through a third party.
+- **Router port forwarding plus DDNS:** works, but it is plain HTTP and bots will find it.
   Not recommended without TLS in front.
+
+---
+
+## File layout
+
+```text
+build.ps1              Build script for all programs and admin.html
+src/Server/            Program, API, MySQL store, models, coin slot and admin.html
+src/Agent/             Kiosk, admin/setup dialogs, config, HTTP, startup
+src/StatusBoard/       Counter board
+src/TimerStub/         Test timer
+src/Watchdog/          Keeps the agent running if it is stopped
+db/schema.sql          MySQL tables and reporting views
+tests/store/           Tests for the MySQL store save and retention paths
+tests/server/          End-to-end server tests
+tests/board/           StatusBoard layout and coin toast tests
+tests/agent/           Agent bar and toast tests
+tests/perf/            Performance suite (see tests/perf/README.md)
+tests/qa/              QA notes for recent changes
+SETUP-MYSQL.md         XAMPP and ODBC walkthrough
+db.config.example      Copy to bin\db.config
+installer/             Inno Setup installer source
+```
+
+---
+
+## Security notes
+
+- PINs are stored with **PBKDF2** (100,000 iterations and a per-user salt). Five bad attempts
+  lock the account for 60 seconds.
+- Each PC is identified by its network card's **MAC address** (sent as `X-Pc-Mac`), not by a
+  per-PC token. An already-paired PC that still sends an old token is still accepted. MAC
+  addresses can be spoofed on a local network, so keep the server on the shop LAN or behind
+  Tailscale.
+- The admin token is separate from customer and admin logins. Keep it off the customer PCs.
+- Bind the server to the LAN only. If you expose it to the internet, put TLS in front of it;
+  this build speaks plain HTTP.
+- Kiosk lockdown is best-effort. A customer with local Administrator rights can still fake
+  local time. Balances live on the server and are deducted there, so faking local time never
+  creates balance.
+- Keep the coin acceptor working as a fallback. Accounts are an addition, not a replacement.
+
+---
+
+## Tests
+
+Run these from the project folder. They create throw-away MySQL databases and leave the shop
+database alone.
+
+- `build.ps1` - rebuilds all programs and copies `admin.html`.
+- `tests\store\run-store-tests.ps1` - MySQL store save path, seed load and the 3-month coin
+  retention window.
+- `tests\server\run-coin-log-window-test.ps1` - end-to-end check that load prunes the oldest
+  month and that the admin page shows the 3-month log.
+- `tests\server\run-sales-report-pc-time-test.ps1` - end-to-end check for `perPcTime` and the
+  **Time consumed by PC** card.
+- `tests\server\run-pc-using-name-test.ps1` - admin Clients list shows the signed-in user.
+- `tests\board\run-coin-credit-test.ps1` - counter coin credit and unclaimed pool flow.
+- `tests\board\run-board-layout-test.ps1` - StatusBoard layout at 1440x900, 1366x768 and
+  1280x720 with 10 and 50 clients.
+- `tests\agent\run-bar-toast-test.ps1` - agent session bar notifications.
+- `tests\perf\run-perf.ps1` - performance suite (`expected`, `sessions` and `peak` profiles)
+  against a throw-away `pisonet_perf` database. See `tests\perf\README.md`. Use
+  `node tests\perf\summarize.js` and `node tests\perf\check-targets.js` to report medians and
+  check targets.
